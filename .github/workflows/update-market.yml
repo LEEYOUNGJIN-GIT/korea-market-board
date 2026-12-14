@@ -1,0 +1,46 @@
+name: Update market data
+
+on:
+  workflow_dispatch:
+  schedule:
+    # UTC 00:00~06:45 = KST 09:00~15:45, 평일. 15분 간격.
+    - cron: "*/15 0-6 * * 1-5"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-market
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install --quiet requests
+
+      - name: Fetch market data
+        run: python scripts/fetch_market.py
+
+      - name: Commit data/market.json
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -z "$(git status --porcelain data/market.json)" ]; then
+            echo "변경 없음 — 커밋 생략"
+            exit 0
+          fi
+          git add data/market.json
+          git commit -m "data: 시장 데이터 갱신 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M') KST"
+          git push
