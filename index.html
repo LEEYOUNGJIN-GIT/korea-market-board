@@ -105,11 +105,10 @@
   .sx-row .nm{color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .sx-row .pct{text-align:right;font-weight:700}
   .sx-track{position:relative;height:12px;background:var(--line2);border-radius:4px}
-  .sx-track .z{position:absolute;left:50%;top:0;bottom:0;width:1px;background:#d7dce3}
-  .sx-track i{position:absolute;top:1px;bottom:1px;border-radius:2px}
-  .sx-track i.p{background:#e2574c;left:50%} .sx-track i.n{background:#5b8ddb;right:50%}
+  .sx-track i{position:absolute;top:1px;bottom:1px;left:0;border-radius:2px}
+  .sx-track i.p{background:#e2574c} .sx-track i.n{background:#5b8ddb}
   .sx-all{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px 10px;margin-top:9px;
-          max-height:126px;overflow:auto;font-size:10.5px;padding-right:2px}
+          max-height:135px;overflow:auto;font-size:10.5px;padding-right:2px}
   @media (max-width:720px){.sx-all{grid-template-columns:repeat(2,minmax(0,1fr))}.sx-row{grid-template-columns:96px 1fr 48px}}
   .sx-all div{display:flex;justify-content:space-between;gap:6px;padding:1px 0;color:var(--ink2)}
   .sx-all span{color:var(--muted)}
@@ -283,7 +282,7 @@
       if (py > pt && py < H - pb) {
         prevLine = '<line x1="' + pl + '" y1="' + py.toFixed(1) + '" x2="' + (W - pr) + '" y2="' + py.toFixed(1) +
                    '" stroke="#b9c0ca" stroke-width="1" stroke-dasharray="3 3"/>' +
-                   '<text x="' + (W - pr) + '" y="' + (py - 4).toFixed(1) + '" text-anchor="end" font-size="9.5" fill="#9aa3af">전일 ' + nf(opts.prev, 2) + '</text>';
+                   '<text x="' + (pl + 4) + '" y="' + (py - 4).toFixed(1) + '" text-anchor="start" font-size="9.5" fill="#9aa3af">전일 ' + nf(opts.prev, 2) + '</text>';
       }
     }
     var dots = hist.map(function (p, j) {
@@ -355,21 +354,28 @@
       var it = r.item, c = colorFor(it.pct);
       var w = Math.max(r.w - gap, 0), h = Math.max(r.h - gap, 0);
       var cls2 = "hm-tile" + (c.dark ? " dark" : "");
-      var showCap = (w / W) * 760 > 74 && (h / H) * 320 > 34;
-      var fs = (h / H) * 320 < 26 ? "9px" : "";
+      var pad = h < 22 || w < 46 ? "2px 3px" : "4px 5px";
+      var body = "";
+      if (h >= 34 && w >= 62) {
+        body = '<b>' + esc(it.name) + '</b><span>' + signed(it.pct, 2) + '%</span>' +
+               '<span style="font-weight:500;opacity:.72">' + capText(it.cap) + '</span>';
+      } else if (h >= 23 && w >= 42) {
+        body = '<b>' + esc(it.name) + '</b><span>' + signed(it.pct, 2) + '%</span>';
+      } else if (h >= 14 && w >= 26) {
+        body = '<b style="font-size:9px">' + esc(it.name) + '</b>';
+      }
       return '<div class="' + cls2 + '" style="left:' + (r.x / W * 100).toFixed(3) + '%;top:' + (r.y / H * 100).toFixed(3) +
-        '%;width:' + (w / W * 100).toFixed(3) + '%;height:' + (h / H * 100).toFixed(3) + '%;background:' + c.bg + (fs ? ";font-size:" + fs : "") + '"' +
+        '%;width:' + (w / W * 100).toFixed(3) + '%;height:' + (h / H * 100).toFixed(3) + '%;background:' + c.bg +
+        ';padding:' + pad + '"' +
         ' title="' + esc(it.name) + " · " + signed(it.pct, 2) + "% · 시총 " + capText(it.cap) + '원">' +
-        '<b>' + esc(it.name) + '</b>' +
-        (h > 22 ? '<span>' + signed(it.pct, 2) + '%</span>' : "") +
-        (showCap ? '<span style="font-weight:500;opacity:.75">' + capText(it.cap) + '</span>' : "") +
+        body +
       '</div>';
     }).join("");
     return '<div class="hm" style="padding-bottom:' + (H / W * 100).toFixed(3) + '%;position:relative">' +
         '<div style="position:absolute;inset:0">' + tiles + '</div>' +
       '</div>' +
       '<div class="hm-legend"><span>-6%</span><span class="grad"></span><span>+6%</span>' +
-      '<span style="margin-left:auto">면적 = 시가총액 · 색 = 등락률</span></div>';
+      '<span style="margin-left:auto">' + nf(items.length) + '종목 · 시가총액 상위</span></div>';
   }
 
   // ---------------------------------------------------------------- blocks
@@ -549,11 +555,43 @@
 
   function sectorRows(list, maxAbs) {
     return list.map(function (s) {
-      var v = s.pct || 0, w = Math.min(Math.abs(v) / (maxAbs || 1) * 50, 50);
+      var v = s.pct || 0, w = Math.min(Math.abs(v) / (maxAbs || 1) * 100, 100);
       return '<div class="sx-row"><span class="nm" title="' + esc(s.name) + '">' + esc(s.name) + '</span>' +
-        '<div class="sx-track"><span class="z"></span><i class="' + (v >= 0 ? "p" : "n") + '" style="width:' + w.toFixed(2) + '%"></i></div>' +
+        '<div class="sx-track"><i class="' + (v >= 0 ? "p" : "n") + '" style="width:' + w.toFixed(2) + '%"></i></div>' +
         '<span class="pct ' + cls(v) + '">' + signed(v, 2) + '%</span></div>';
     }).join("");
+  }
+
+  function breadthCompact() {
+    var m = DATA.markets || {}, k = idx("KOSPI") || {}, q = idx("KOSDAQ") || {};
+    function row(key) {
+      var x = idx(key);
+      if (!x) return "";
+      var b = x.breadth || {};
+      var total = (b.rise || 0) + (b.fall || 0) + (b.steady || 0) || 1;
+      var pc = function (v) { return ((v || 0) / total * 100).toFixed(2); };
+      return '<div class="brow"><span class="lbl">' + esc(x.name || key) + '</span>' +
+        '<div class="bar"><i class="r" style="width:' + pc(b.rise) + '%"></i><i class="s" style="width:' + pc(b.steady) + '%"></i><i class="f" style="width:' + pc(b.fall) + '%"></i></div>' +
+        '<span class="val"><b class="up num">' + nf(b.rise) + '</b> / <b class="num">' + nf(b.steady) + '</b> / <b class="down num">' + nf(b.fall) + '</b></span></div>';
+    }
+    function cell(f, key) {
+      var v = (f || {})[key];
+      return '<div class="v ' + cls(v) + '">' + (v === null || v === undefined ? "—" : signed(v, 0)) + '</div>';
+    }
+    return '<section class="card">' +
+      '<h2 class="sec">시장 체력 · 수급<span class="hint">상승 / 보합 / 하락</span></h2>' +
+      row("KOSPI") + row("KOSDAQ") +
+      '<div class="mv" style="margin-top:9px">' +
+        '<div class="h"></div><div class="h">코스피</div><div class="h">코스닥</div>' +
+        '<div class="h">개인</div>' + cell(k.flows, "personal") + cell(q.flows, "personal") +
+        '<div class="h">외국인</div>' + cell(k.flows, "foreign") + cell(q.flows, "foreign") +
+        '<div class="h">기관</div>' + cell(k.flows, "institutional") + cell(q.flows, "institutional") +
+      '</div>' +
+      '<div class="legend" style="margin-top:8px">' +
+        '<span>거래대금 <b>' + wonUnit(m.kospi_trade_value) + '</b> · ' + wonUnit(m.kosdaq_trade_value) + ' · 합계 ' + wonUnit(m.total_trade_value) + '</span>' +
+      '</div>' +
+      '<div class="legend"><span><em style="background:#e2574c"></em>상승·순매수</span><span><em style="background:#5b8ddb"></em>하락·순매도</span><span style="margin-left:auto">투자자 단위 억원</span></div>' +
+    '</section>';
   }
 
   function sectorsBlock() {
@@ -603,11 +641,8 @@
       html += '<div class="grid3">' + quoteCard("KOSPI") + quoteCard("KOSDAQ") +
         (k200 ? quoteCard("KOSPI200") : "") + '</div>';
       html += '<div class="stack" style="margin-top:12px">';
-      html += '<div class="grid2">' +
-        '<section class="card"><h2 class="sec">코스피 시가총액 히트맵<span class="hint">상위 ' + nf((DATA.heatmap || []).length) + '종목</span></h2>' + heatmapBlock(DATA.heatmap, 260) + '</section>' +
-        topBlock(10, true) +
-        '</div>';
-      html += breadthBlock();
+      html += '<section class="card"><h2 class="sec">코스피 시가총액 히트맵<span class="hint">면적 = 시가총액 · 색 = 오늘 등락률</span></h2>' + heatmapBlock(DATA.heatmap, 300) + '</section>';
+      html += '<div class="grid2">' + topBlock(10, true) + breadthCompact() + '</div>';
       html += sectorsBlock();
       html += '</div>';
     }
