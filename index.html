@@ -144,6 +144,7 @@
   .mv{display:grid;grid-template-columns:auto 1fr 1fr 1fr;gap:4px 10px;font-size:11.5px;align-items:baseline}
   .mv .h{font-size:10.5px;color:var(--muted);text-align:right;font-weight:600}
   .mv .v{text-align:right;font-weight:700;color:var(--ink2)}
+  .mv3{grid-template-columns:auto 1fr 1fr}
 </style>
 </head>
 <body>
@@ -581,7 +582,7 @@
     return '<section class="card">' +
       '<h2 class="sec">시장 체력 · 수급<span class="hint">상승 / 보합 / 하락</span></h2>' +
       row("KOSPI") + row("KOSDAQ") +
-      '<div class="mv" style="margin-top:9px">' +
+      '<div class="mv mv3" style="margin-top:9px">' +
         '<div class="h"></div><div class="h">코스피</div><div class="h">코스닥</div>' +
         '<div class="h">개인</div>' + cell(k.flows, "personal") + cell(q.flows, "personal") +
         '<div class="h">외국인</div>' + cell(k.flows, "foreign") + cell(q.flows, "foreign") +
