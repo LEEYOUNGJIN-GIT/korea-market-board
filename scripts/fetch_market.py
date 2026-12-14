@@ -39,6 +39,8 @@ HEADERS = {
 URL_BASIC = "https://m.stock.naver.com/api/index/{code}/basic"
 URL_INTEG = "https://m.stock.naver.com/api/index/{code}/integration"
 URL_STOCKS = "https://m.stock.naver.com/api/stocks/marketValue/{market}?page=1&pageSize=100"
+# 지수 구성종목: 시가총액·거래대금·거래량이 네이버 지수 페이지 표기와 같은 기준으로 내려온다.
+URL_ENROLL = "https://m.stock.naver.com/api/index/{code}/enrollStocks?page=1&pageSize={size}"
 URL_INDUSTRY = "https://m.stock.naver.com/api/stocks/industry?page=1&pageSize=100"
 URL_FCHART = "https://fchart.stock.naver.com/sise.nhn?symbol={symbol}&timeframe=day&count={count}&requestType=0"
 
@@ -208,19 +210,21 @@ def build_index(code_key: str, code: str, basic: dict, integ: dict | None, histo
     }
 
 
-def build_top(raw: dict, limit: int):
+def build_top(raw, limit: int):
+    """enrollStocks(list) 또는 marketValue(dict) 응답 → 시가총액 상위 목록."""
+    rows = raw if isinstance(raw, list) else (raw or {}).get("stocks", [])
     out, skipped = [], 0
-    for s in raw.get("stocks", []):
+    for s in rows:
         if not is_plain_stock(s):
             skipped += 1
             continue
-        cap = s.get("marketValueRaw")
+        cap = amount(s.get("marketValueRaw"), 1)
         if cap is None:
             cap = amount(s.get("marketValue"), 100000000)  # 억원 → 원
-        val = s.get("accumulatedTradingValueRaw")
+        val = amount(s.get("accumulatedTradingValueRaw"), 1)
         if val is None:
             val = amount(s.get("accumulatedTradingValue"), 1000000)  # 백만원 → 원
-        vol = s.get("accumulatedTradingVolumeRaw")
+        vol = amount(s.get("accumulatedTradingVolumeRaw"), 1)
         if vol is None:
             vol = amount(s.get("accumulatedTradingVolume"), 1)  # 주
         out.append(
@@ -238,8 +242,9 @@ def build_top(raw: dict, limit: int):
                 "volume": int(vol) if vol is not None else None,
             }
         )
-        if len(out) >= limit:
-            break
+    out = [r for r in out if r["cap"]]
+    out.sort(key=lambda r: r["cap"], reverse=True)
+    out = out[:limit]
     for rank, row in enumerate(out, 1):
         row["rank"] = rank
     return out, skipped
@@ -279,7 +284,7 @@ def build_payload() -> dict:
     for key, code, _ in INDEX_CODES:
         jobs[f"{key}_basic"] = URL_BASIC.format(code=code)
         jobs[f"{key}_integ"] = URL_INTEG.format(code=code)
-    jobs["kospi_stocks"] = URL_STOCKS.format(market="KOSPI")
+    jobs["kospi_enroll"] = URL_ENROLL.format(code="KOSPI", size=max(TOP_N, HEATMAP_N))
     jobs["industry"] = URL_INDUSTRY
 
     raw: dict[str, object] = {}
@@ -310,11 +315,15 @@ def build_payload() -> dict:
         indices[key] = build_index(key, code, basic, integ if isinstance(integ, dict) else None,
                                    histories.get(key))
 
-    top, skipped = [], 0
-    if isinstance(raw.get("kospi_stocks"), dict):
+    top, skipped, top_source = [], 0, None
+    if isinstance(raw.get("kospi_enroll"), list) and raw["kospi_enroll"]:
+        top, skipped = build_top(raw["kospi_enroll"], max(TOP_N, HEATMAP_N))
+        top_source = "index/enrollStocks"
+    elif isinstance(raw.get("kospi_stocks"), dict):
         top, skipped = build_top(raw["kospi_stocks"], max(TOP_N, HEATMAP_N))
-    else:
-        errors.append({"part": "kospi_stocks", "error": "unavailable"})
+        top_source = "stocks/marketValue"
+    if not top:
+        errors.append({"part": "kospi_top", "error": "unavailable"})
 
     sectors = build_sectors(raw["industry"]) if isinstance(raw.get("industry"), dict) else None
     if sectors is None:
@@ -349,6 +358,7 @@ def build_payload() -> dict:
             "top_n": TOP_N,
             "heatmap_n": HEATMAP_N,
             "history_days": HISTORY_DAYS,
+            "top_source": top_source,
         },
         "errors": errors,
     }

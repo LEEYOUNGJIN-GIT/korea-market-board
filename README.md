@@ -39,7 +39,7 @@ python -m http.server 8000   # http://localhost:8000
 
 - 지수: 코스피(`KOSPI`), 코스닥(`KOSDAQ`), 코스피200(`KPI200` — 네이버 코드, `KOSPI200`은 409)
 - 일봉 추이: `fchart.stock.naver.com/sise.nhn?timeframe=day` 최근 60거래일
-- 시가총액·거래대금: `marketValueRaw`(원), `accumulatedTradingValueRaw`(원)
+- 시가총액·거래대금: 지수 구성종목 목록 `api/index/KOSPI/enrollStocks`(시총 내림차순, 네이버 지수 페이지와 같은 기준). 실패 시 `api/stocks/marketValue/KOSPI`로 대체
 - 투자자별 매매동향: 지수 integration `dealTrendInfo` — 단위 **억원**
 - 거래대금: 지수 integration `accumulatedTradingValue`("백만" 표기) → 원 환산
 
