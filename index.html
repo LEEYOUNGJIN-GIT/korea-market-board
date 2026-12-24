@@ -152,11 +152,11 @@
   <header class="hd">
     <div>
       <h1><span id="title">국내주식 실측 보드</span><span class="badge" id="status">·</span></h1>
-      <div class="sub" id="subtitle">네이버 금융 실측 · ETF/ETN 제외 · 평일 장중 15분 자동 갱신</div>
+      <div class="sub" id="subtitle">네이버 금융 실측 · ETF/ETN 제외 · 평일 08:10·16:40 KST 하루 2회 갱신(장 마감 후 종가 기준)</div>
     </div>
     <div class="stamp">
       기준 <b id="updated">불러오는 중…</b><br>
-      <span id="tradedate"></span>
+      <span id="tradedate"></span> <span id="basis"></span>
     </div>
   </header>
 
@@ -384,13 +384,16 @@
     var d = DATA;
     return {
       status: (function () {
+        if (d.session === "intraday") return "장중";
+        if (d.session === "close") return "종가 기준";
         var k = (d.indices && d.indices.KOSPI) || {};
         var s = k.status || "";
         if (!s) return "·";
         return s === "OPEN" ? "장중" : s === "CLOSE" ? "장마감" : s;
       })(),
-      open: ((d.indices && d.indices.KOSPI && d.indices.KOSPI.status) || "") === "OPEN",
+      open: d.session ? d.session === "intraday" : ((d.indices && d.indices.KOSPI && d.indices.KOSPI.status) || "") === "OPEN",
       updated: d.updated_at_label || d.updated_at || "—",
+      basis: d.basis || (d.session === "intraday" ? "장중 스냅샷" : d.session === "close" ? "종가 기준" : ""),
       tradedate: d.trade_date ? "거래일 " + ymd(d.trade_date) : ""
     };
   }
@@ -624,10 +627,11 @@
     st.className = "badge" + (head.open ? " open" : "");
     document.getElementById("updated").textContent = head.updated;
     document.getElementById("tradedate").textContent = head.tradedate;
+    document.getElementById("basis").textContent = head.basis ? "· " + head.basis : "";
 
     var html = "";
     var stale = isStale();
-    if (stale) html += '<div class="warn">⚠ 최근 15분 안에 갱신된 데이터가 아닙니다. GitHub Actions 실행 상태를 확인하세요. (기준 ' + esc(head.updated) + ')</div>';
+    if (stale) html += '<div class="warn">⚠ 최근 예약 갱신(평일 08:10·16:40 KST)이 반영되지 않았습니다. GitHub Actions 실행 상태를 확인하세요. (기준 ' + esc(head.updated) + ')</div>';
 
     if (view === "heatmap") {
       html += '<section class="card"><h2 class="sec">코스피 시가총액 상위 ' + nf((DATA.heatmap || []).length) + '종목<span class="hint">면적 = 시가총액 · 색 = 오늘 등락률</span></h2>' +
@@ -667,11 +671,25 @@
     if (!DATA || !DATA.updated_at) return false;
     var t = new Date(DATA.updated_at).getTime();
     if (!t) return false;
-    var now = Date.now();
-    var kstNow = new Date(now + (9 * 60 + new Date().getTimezoneOffset()) * 60000);
-    var day = kstNow.getDay(), hm = kstNow.getHours() * 60 + kstNow.getMinutes();
-    var inSession = day >= 1 && day <= 5 && hm >= 9 * 60 && hm <= 15 * 60 + 45;
-    return inSession && (now - t) > 25 * 60 * 1000;
+    // 기준 시각을 KST 벽시계 기준 epoch으로 맞춘다
+    var shift = (9 * 60 + new Date().getTimezoneOffset()) * 60000;
+    var nowK = Date.now() + shift;
+    var updatedK = t + shift;
+    // 평일 08:10·16:40 KST 예약 중 지금까지 지나간 가장 최근 슬롯
+    var slotK = null;
+    for (var back = 0; back < 8 && slotK === null; back++) {
+      var d = new Date(nowK - back * 86400000);
+      var wd = d.getUTCDay();
+      if (wd < 1 || wd > 5) continue;
+      var slots = [8 * 60 + 10, 16 * 60 + 40];
+      for (var i = slots.length - 1; i >= 0; i--) {
+        var s = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) + slots[i] * 60000;
+        if (s <= nowK) { slotK = s; break; }
+      }
+    }
+    if (slotK === null) return false;
+    var GRACE = 8 * 3600 * 1000;   // GitHub schedule 지연(관측 4~6시간)을 감안한 유예
+    return (nowK - slotK) > GRACE && updatedK < slotK;
   }
 
   function bindSort() {

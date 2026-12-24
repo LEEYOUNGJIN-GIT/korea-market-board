@@ -277,6 +277,19 @@ def build_sectors(raw: dict):
 
 # ------------------------------------------------------------------ main
 
+def session_basis(now: datetime) -> tuple[str, str]:
+    """지금 시각(KST)이 정규장 시간인지로 스냅샷 기준을 나눈다.
+
+    반환: (session, basis)
+      - "intraday" / "장중 스냅샷 (정규장 진행 중)": 평일 09:00~15:29 KST
+      - "close" / "종가 기준 (장마감 후 스냅샷)": 그 외 (장마감 후·개장 전·주말)
+    """
+    minutes = now.hour * 60 + now.minute
+    if now.weekday() < 5 and 9 * 60 <= minutes < 15 * 60 + 30:
+        return "intraday", "장중 스냅샷 (정규장 진행 중)"
+    return "close", "종가 기준 (장마감 후 스냅샷)"
+
+
 def build_payload() -> dict:
     errors: list[dict] = []
 
@@ -330,6 +343,7 @@ def build_payload() -> dict:
         errors.append({"part": "industry", "error": "unavailable"})
 
     now = datetime.now(KST)
+    session, basis = session_basis(now)
     kospi = indices.get("KOSPI") or {}
     kosdaq = indices.get("KOSDAQ") or {}
 
@@ -342,6 +356,8 @@ def build_payload() -> dict:
         "source": "네이버 금융 (m.stock.naver.com)",
         "updated_at": now.isoformat(timespec="seconds"),
         "updated_at_label": now.strftime("%Y-%m-%d %H:%M") + " KST",
+        "session": session,
+        "basis": basis,
         "trade_date": (kospi.get("flows") or {}).get("date") or None,
         "indices": indices,
         "top": top[:TOP_N],
@@ -378,6 +394,7 @@ def main() -> int:
         fh.write("\n")
     os.replace(tmp, OUT_PATH)
     print(f"wrote {OUT_PATH} ({OUT_PATH.stat().st_size} bytes)")
+    print(f"  session={payload.get('session')} basis={payload.get('basis')}")
     for key, idx in payload["indices"].items():
         print(f"  {key}: {idx.get('price')} ({idx.get('pct')}%) status={idx.get('status')}")
     print(f"  top={len(payload['top'])} sectors={payload['sectors']['count'] if payload['sectors'] else 0} "
