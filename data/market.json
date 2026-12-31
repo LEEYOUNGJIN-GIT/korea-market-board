@@ -1,10 +1,10 @@
 {
  "ok": true,
  "source": "네이버 금융 (m.stock.naver.com)",
- "updated_at": "2026-12-31T00:32:27+09:00",
- "updated_at_label": "2026-12-31 00:32 KST",
- "session": "close",
- "basis": "종가 기준 (장마감 후 스냅샷)",
+ "updated_at": "2026-12-31T12:41:09+09:00",
+ "updated_at_label": "2026-12-31 12:41 KST",
+ "session": "intraday",
+ "basis": "장중 스냅샷 (정규장 진행 중)",
  "trade_date": "20261230",
  "indices": {
   "KOSPI": {
